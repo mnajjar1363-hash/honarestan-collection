@@ -1,0 +1,51 @@
+name: Build Honarestan APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'honarestan-source.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Extract app source
+        run: |
+          mkdir -p project
+          unzip -q honarestan-source.zip -d project
+          flutter create --platforms=android --project-name honarestan _scaffold
+          cp -R project/lib _scaffold/lib
+          cp project/pubspec.yaml _scaffold/pubspec.yaml
+          mkdir -p _scaffold/assets/fonts
+          cp -R project/assets/. _scaffold/assets/
+          cp project/README.md _scaffold/README.md
+          sed -i 's/android:label=".*"/android:label="مجموعه رشته‌های هنرستانی"/' _scaffold/android/app/src/main/AndroidManifest.xml
+
+      - name: Get Vazirmatn fonts
+        run: |
+          curl -L --fail -o _scaffold/assets/fonts/Vazirmatn-Regular.ttf https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Regular.ttf
+          curl -L --fail -o _scaffold/assets/fonts/Vazirmatn-Bold.ttf https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Bold.ttf
+
+      - name: Build release APK
+        run: |
+          cd _scaffold
+          flutter pub get
+          flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: honarestan-android-apk
+          path: _scaffold/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
