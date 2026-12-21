@@ -1,4 +1,3 @@
-
 name: Build Honarestan APK
 
 on:
@@ -22,35 +21,41 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Extract project
+      - name: Find and extract Flutter project
         run: |
           mkdir project
-          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          ZIP_FILE=""
+          if [ -f "honarestan-source-updated.zip" ]; then
+            ZIP_FILE="honarestan-source-updated.zip"
+          else
+            while IFS= read -r candidate; do
+              if unzip -Z1 "$candidate" | grep -qE '(^|/)pubspec.yaml$'; then
+                ZIP_FILE="$candidate"
+                break
+              fi
+            done < <(find . -maxdepth 1 -name '*.zip' -print | sort)
+          fi
+
           if [ -z "$ZIP_FILE" ]; then
-            echo "ZIP file not found"
+            echo "No ZIP containing pubspec.yaml was found"
             exit 1
           fi
+
+          echo "Using project archive: $ZIP_FILE"
           unzip -q "$ZIP_FILE" -d project
 
           PUBSPEC=$(find project -name pubspec.yaml -print -quit)
           if [ -z "$PUBSPEC" ]; then
-            echo "pubspec.yaml not found"
+            echo "pubspec.yaml not found after extraction"
             exit 1
           fi
 
           APP_DIR=$(dirname "$PUBSPEC")
           echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
-
           echo "Project directory: $APP_DIR"
-          echo "Main file:"
-          head -n 5 "$APP_DIR/lib/main.dart"
 
-          if grep -q "package:material_ui/" "$APP_DIR/lib/main.dart"; then
-            sed -i "s|package:material_ui/material_ui.dart|package:flutter/material.dart|" "$APP_DIR/lib/main.dart"
-          fi
-
-          if grep -q "package:material_ui/" "$APP_DIR/lib/main.dart"; then
-            echo "Invalid material_ui import remains"
+          if [ ! -f "$APP_DIR/lib/main.dart" ]; then
+            echo "lib/main.dart not found"
             exit 1
           fi
 
