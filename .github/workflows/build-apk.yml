@@ -1,15 +1,17 @@
+
 name: Build Honarestan APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'honarestan-source.zip'
+      - '**.zip'
       - '.github/workflows/build-apk.yml'
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -20,32 +22,55 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Extract app source
+      - name: Extract project
         run: |
-          mkdir -p project
-          unzip -q honarestan-source.zip -d project
-          flutter create --platforms=android --project-name honarestan _scaffold
-          cp -R project/lib _scaffold/lib
-          cp project/pubspec.yaml _scaffold/pubspec.yaml
-          mkdir -p _scaffold/assets/fonts
-          cp -R project/assets/. _scaffold/assets/
-          cp project/README.md _scaffold/README.md
-          sed -i 's/android:label=".*"/android:label="مجموعه رشته‌های هنرستانی"/' _scaffold/android/app/src/main/AndroidManifest.xml
+          mkdir project
+          ZIP_FILE=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ZIP file not found"
+            exit 1
+          fi
+          unzip -q "$ZIP_FILE" -d project
 
-      - name: Get Vazirmatn fonts
-        run: |
-          curl -L --fail -o _scaffold/assets/fonts/Vazirmatn-Regular.ttf https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Regular.ttf
-          curl -L --fail -o _scaffold/assets/fonts/Vazirmatn-Bold.ttf https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Bold.ttf
+          PUBSPEC=$(find project -name pubspec.yaml -print -quit)
+          if [ -z "$PUBSPEC" ]; then
+            echo "pubspec.yaml not found"
+            exit 1
+          fi
 
-      - name: Build release APK
+          APP_DIR=$(dirname "$PUBSPEC")
+          echo "APP_DIR=$APP_DIR" >> "$GITHUB_ENV"
+
+          echo "Project directory: $APP_DIR"
+          echo "Main file:"
+          head -n 5 "$APP_DIR/lib/main.dart"
+
+          if grep -q "package:material_ui/" "$APP_DIR/lib/main.dart"; then
+            sed -i "s|package:material_ui/material_ui.dart|package:flutter/material.dart|" "$APP_DIR/lib/main.dart"
+          fi
+
+          if grep -q "package:material_ui/" "$APP_DIR/lib/main.dart"; then
+            echo "Invalid material_ui import remains"
+            exit 1
+          fi
+
+      - name: Generate Android platform
         run: |
-          cd _scaffold
+          cd "$APP_DIR"
+          flutter create --platforms=android --project-name honarestan .
+
+      - name: Get dependencies
+        run: |
+          cd "$APP_DIR"
           flutter pub get
+
+      - name: Build APK
+        run: |
+          cd "$APP_DIR"
           flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: honarestan-android-apk
-          path: _scaffold/build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+          path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-release.apk
