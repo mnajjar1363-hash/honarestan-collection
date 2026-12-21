@@ -1,0 +1,63 @@
+
+name: Publish Honarestan API from ZIP
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'honarestan-api-files.zip'
+      - '.github/workflows/publish-api-zip.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract API ZIP
+        run: |
+          ZIP_FILE="honarestan-api-files.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "API ZIP file not found: $ZIP_FILE"
+            ls -la
+            exit 1
+          fi
+
+          mkdir -p extracted
+          unzip -o "$ZIP_FILE" -d extracted
+
+          if [ ! -f "extracted/site/index.html" ]; then
+            echo "site/index.html not found in ZIP"
+            find extracted -maxdepth 5 -type f
+            exit 1
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload API website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: extracted/site
+
+      - name: Deploy API
+        id: deployment
+        uses: actions/deploy-pages@v4
