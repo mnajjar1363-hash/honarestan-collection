@@ -64,6 +64,19 @@ jobs:
           cd "$APP_DIR"
           flutter create --platforms=android --project-name honarestan .
 
+      - name: Verify Android internet permission
+        run: |
+          MANIFEST="$APP_DIR/android/app/src/main/AndroidManifest.xml"
+          if [ ! -f "$MANIFEST" ]; then
+            echo "AndroidManifest.xml not found: $MANIFEST"
+            exit 1
+          fi
+          if ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then
+            sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET" />' "$MANIFEST"
+          fi
+          echo "AndroidManifest.xml internet permission check:"
+          grep -n 'android.permission.INTERNET' "$MANIFEST"
+
       - name: Get dependencies
         run: |
           cd "$APP_DIR"
