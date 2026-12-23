@@ -63,6 +63,9 @@ jobs:
         run: |
           cd "$APP_DIR"
           flutter create --platforms=android --project-name honarestan .
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's/android:label="[^"]*"/android:label="هنرستان‌یار"/' "$MANIFEST"
+          echo "Android app label set to هنرستان‌یار"
 
       - name: Verify Android internet permission
         run: |
