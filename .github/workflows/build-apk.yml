@@ -82,6 +82,11 @@ jobs:
           cd "$APP_DIR"
           flutter pub get
 
+      - name: Generate Android launcher icons
+        run: |
+          cd "$APP_DIR"
+          dart run flutter_launcher_icons
+
       - name: Build APK
         run: |
           cd "$APP_DIR"
