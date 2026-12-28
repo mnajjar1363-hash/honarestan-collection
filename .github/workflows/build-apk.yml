@@ -90,13 +90,19 @@ jobs:
           cd "$APP_DIR"
           dart run flutter_launcher_icons
 
-      - name: Build APK
+      - name: Build APKs (split by ABI)
         run: |
           cd "$APP_DIR"
-          flutter build apk --release
+          flutter build apk --release --split-per-abi
+          echo "Generated APK files:"
+          ls -lh build/app/outputs/flutter-apk/
 
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: honarestan-android-apk
-          path: ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          name: honarestan-android-apks
+          path: |
+            ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+            ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/app-x86_64-release.apk
+          if-no-files-found: error
