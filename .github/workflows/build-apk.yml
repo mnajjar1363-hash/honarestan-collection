@@ -97,6 +97,34 @@ jobs:
           echo "Generated APK files:"
           ls -lh build/app/outputs/flutter-apk/
 
+      - name: Analyze APK size (ARM64)
+        run: |
+          cd "$APP_DIR"
+
+          # Avoid accidentally uploading an analysis file from a previous build.
+          mkdir -p "$HOME/.flutter-devtools"
+          rm -f "$HOME/.flutter-devtools"/apk-code-size-analysis_*.json
+
+          flutter build apk --release --analyze-size --target-platform=android-arm64
+
+          ANALYSIS_FILE=$(find "$HOME/.flutter-devtools" -maxdepth 1 -type f -name 'apk-code-size-analysis_*.json' -print | sort | tail -n 1)
+          if [ -z "$ANALYSIS_FILE" ]; then
+            echo "Flutter size analysis JSON was not generated."
+            exit 1
+          fi
+
+          mkdir -p build/size-analysis
+          cp "$ANALYSIS_FILE" build/size-analysis/honarestan-arm64-size-analysis.json
+          echo "Size analysis report:"
+          ls -lh build/size-analysis/honarestan-arm64-size-analysis.json
+
+      - name: Upload size analysis report
+        uses: actions/upload-artifact@v4
+        with:
+          name: honarestan-size-analysis-arm64
+          path: ${{ env.APP_DIR }}/build/size-analysis/honarestan-arm64-size-analysis.json
+          if-no-files-found: error
+
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
